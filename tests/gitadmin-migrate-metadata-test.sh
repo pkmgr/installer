@@ -40,8 +40,8 @@ case "$resolved_run" in
   *) printf 'Test run directory escaped project temp root: %s\n' "$resolved_run" >&2; exit 1 ;;
 esac
 
-FAKE_BIN="$RUN_DIR/bin"
 FAKE_HOME="$RUN_DIR/home"
+FAKE_BIN="$FAKE_HOME/.local/bin"
 FAKE_STATE_DIR="$RUN_DIR/state"
 mkdir -p "$FAKE_BIN" "$FAKE_HOME" "$FAKE_STATE_DIR"
 chmod 700 "$RUN_DIR" "$FAKE_HOME" "$FAKE_STATE_DIR"
@@ -173,6 +173,7 @@ SLEEP
 chmod 700 "$FAKE_BIN/curl" "$FAKE_BIN/sleep"
 
 export PATH="$FAKE_BIN:$PATH"
+export HOME="$FAKE_HOME"
 export FAKE_REQUEST_LOG="$RUN_DIR/requests.log"
 export FAKE_STATE_DIR
 export GITADMIN_GITHUB_AUTH_TOKEN="metadata-test-github-token"
@@ -210,11 +211,14 @@ printf '%s' "$org_payload" | jq -e '.description == "Org \"about\" text" and .fu
 grep -Fq 'POST|https://gitea.test/api/v1/orgs/dest-org/avatar|' "$FAKE_REQUEST_LOG" ||
   __fail 'organization avatar was not copied'
 migrate_payload="$(awk -F'|' '$1 == "POST" && $2 == "https://gitea.test/api/v1/repos/migrate" {print $3; exit}' "$FAKE_REQUEST_LOG")"
-printf '%s' "$migrate_payload" | jq -e '.description == "Repo \"details\"" and .issues == false and .wiki == false and .private == true and .mirror == false and .service == "github" and .pull_requests == true and .releases == true' >/dev/null ||
-  __fail 'repository metadata was not safely included in the migration request'
-repo_payload="$(awk -F'|' '$1 == "PATCH" && $2 == "https://gitea.test/api/v1/repos/dest-org/sample-repo" {print $3}' "$FAKE_REQUEST_LOG" | tail -n1)"
-printf '%s' "$repo_payload" | jq -e '.description == "Repo \"details\"" and .private == true and .archived == true and .default_branch == "stable" and .has_issues == false and .has_wiki == false and .has_projects == false' >/dev/null ||
-  __fail 'repository settings were not synchronized after import'
+printf '%s' "$migrate_payload" | jq -e '.description == "Repo \"details\"" and .issues == false and .wiki == false and .private == true and .mirror == true and .service == "github" and .pull_requests == true and .releases == true' >/dev/null ||
+  __fail 'repository metadata or pull-mirror mode was not safely included in the migration request'
+repo_payload="$(awk -F'|' '$1 == "PATCH" && $2 == "https://gitea.test/api/v1/repos/dest-org/sample-repo" {print $3}' "$FAKE_REQUEST_LOG" | head -n1)"
+printf '%s' "$repo_payload" | jq -e '.description == "Repo \"details\"" and .private == true and (has("archived") | not) and .default_branch == "stable" and .has_issues == false and .has_wiki == false and .has_projects == false' >/dev/null ||
+  __fail 'mirror settings were not synchronized after import'
+feature_payload="$(awk -F'|' '$1 == "PATCH" && $2 == "https://gitea.test/api/v1/repos/dest-org/sample-repo" {print $3}' "$FAKE_REQUEST_LOG" | tail -n1)"
+printf '%s' "$feature_payload" | jq -e '.has_actions == true and .has_issues == true and .has_wiki == true and .has_pull_requests == true and .has_projects == true and .has_releases == true and .has_packages == true' >/dev/null ||
+  __fail 'repository features were not enabled after import'
 topics_payload="$(awk -F'|' '$1 == "PUT" && $2 == "https://gitea.test/api/v1/repos/dest-org/sample-repo/topics" {print $3; exit}' "$FAKE_REQUEST_LOG")"
 printf '%s' "$topics_payload" | jq -e '.topics == ["migration", "metadata"]' >/dev/null ||
   __fail 'repository topics were not copied'
@@ -235,6 +239,12 @@ if ! "$APP_DIR/bin/gitadmin" private migrate source-owner source-org dest-user d
 fi
 grep -Fq 'POST|https://gitea.test/api/v1/repos/dest-org/sample-repo/mirror-sync|' "$FAKE_REQUEST_LOG" ||
   __fail 'existing mirrors no longer trigger their sync endpoint'
+mirror_repo_payload="$(awk -F'|' '$1 == "PATCH" && $2 == "https://gitea.test/api/v1/repos/dest-org/sample-repo" {print $3}' "$FAKE_REQUEST_LOG" | tail -n1)"
+printf '%s' "$mirror_repo_payload" | jq -e '.has_actions == true and .has_issues == true and .has_wiki == true and .has_pull_requests == true and .has_projects == true and .has_releases == true and .has_packages == true' >/dev/null ||
+  __fail 'repository features were not enabled on an existing mirror'
+mirror_metadata_payload="$(awk -F'|' '$1 == "PATCH" && $2 == "https://gitea.test/api/v1/repos/dest-org/sample-repo" {print $3}' "$FAKE_REQUEST_LOG" | tail -n2 | head -n1)"
+printf '%s' "$mirror_metadata_payload" | jq -e 'has("archived") | not' >/dev/null ||
+  __fail 'archived state was sent in a settings update to an existing mirror'
 
 if ! "$APP_DIR/bin/gitadmin" private migrate all source-user dest-user >"$RUN_DIR/user-output.log" 2>&1; then
   cat "$RUN_DIR/user-output.log" >&2

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202606121200-git
+##@Version           :  202701020804-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  jason@casjaysdev.pro
 # @@License          :  WTFPL
@@ -9,7 +9,7 @@
 # @@Created          :  Thursday, Jul 21, 2022 11:00 EDT
 # @@File             :  buildx
 # @@Description      :  Docker buildx wrapper
-# @@Changelog        :
+# @@Changelog        :  Sync completion metadata with buildx logging update
 # @@TODO             :  Better documentation
 # @@Other            :
 # @@Resource         :

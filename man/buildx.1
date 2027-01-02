@@ -1,5 +1,5 @@
 .\" Manpage for buildx
-.TH man 1 "12 Jun 2026" "202606121200-git" "buildx"
+.TH man 1 "02 Jan 2027" "202701020804-git" "buildx"
 
 .SH NAME
 buildx \- Docker buildx wrapper for multi-platform container builds
@@ -671,7 +671,7 @@ When building with v1.0, the script sources both files and uses the version-spec
 Configuration file with buildx settings
 .TP
 .I ~/.local/log/buildx/
-Log directory organized by registry/org/repo/version.log
+Log directory organized by registry/org/repo/version.log. Each .log file records both stdout and stderr, including BuildKit progress. A per-version .err file is written only when a build command fails and contains failure diagnostics.
 .TP
 .I .env.scripts
 Project-specific environment variables (created by gen-dockerfile)

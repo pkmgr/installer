@@ -115,6 +115,7 @@ __clean_container() {
   cat <<EOF
   pkmgr clean; \\
   rm -Rf "/config" "/data" || true; \\
+  mkdir -p "/config" "/data" && chmod 0777 "/config" "/data"; \\
   rm -rf /etc/systemd/system/*.wants/* || true; \\
   rm -rf /lib/systemd/system/systemd-update-utmp* || true; \\
   rm -rf /lib/systemd/system/anaconda.target.wants/* || true; \\

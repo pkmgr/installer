@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202608311420-git
+##@Version           :  202701020804-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  jason@casjaysdev.pro
 # @@License          :  WTFPL
@@ -10,7 +10,7 @@
 # @@Created          :  Thursday, Aug 04, 2022 21:22 EDT
 # @@File             :  buildx
 # @@Description      :  Docker buildx wrapper
-# @@Changelog        :  Silently pass GITHUB_TOKEN/GITHUB_ACCESS_TOKEN as a build secret when set
+# @@Changelog        :  Log complete build output and keep failure diagnostics separate
 # @@TODO             :  Refactor code: clean up arguments and variables
 # @@Other            :
 # @@Resource         :
@@ -21,7 +21,7 @@
 # shellcheck disable=SC1001,SC1003,SC2001,SC2003,SC2016,SC2031,SC2090,SC2115,SC2120,SC2155,SC2199,SC2229,SC2317,SC2329
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 APPNAME="${0##*/}"
-VERSION="202608311420-git"
+VERSION="202701020804-git"
 USER="${SUDO_USER:-$USER}"
 RUN_USER="${RUN_USER:-$USER}"
 USER_HOME="${USER_HOME:-$HOME}"
@@ -263,6 +263,7 @@ __help() {
   __printf_line "--gen-script                           - Generate build script without executing"
   __printf_line "--script                               - Use custom build.sh script if available"
   __printf_line "--no-pull                              - Skip pulling updated image after build"
+  __printf_line "Build output is written to .log; .err files contain failure diagnostics"
   __printf_head "- - - - - - - - - - - - - - - - - - - - - - - - -"
   __printf_opts "Registry Formats (--registry and BUILDX_SET_REGISTRY)"
   __printf_head "- - - - - - - - - - - - - - - - - - - - - - - - -"
@@ -1377,10 +1378,21 @@ __buildx_status() {
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 __logging_build() {
-  local cmd="$1" logfile="$2" errfile="${3:-${2%.log}.err}"
+  local cmd="$1" logfile="$2" errfile="${3:-${2%.log}.err}" log_offset=0 command_status=0 error_lines=""
   mkdir -p "${logfile%/*}" "${errfile%/*}"
-  eval "$cmd" >> "$logfile" 2>> "$errfile"
-  return $?
+  [ -f "$logfile" ] && log_offset="$(wc -c <"$logfile")"
+  if eval "$cmd" >>"$logfile" 2>&1; then
+    return 0
+  else
+    command_status=$?
+  fi
+  error_lines="$(tail -c "+$((log_offset + 1))" "$logfile" 2>/dev/null | grep -iE -- 'error|fatal|failed|failure|denied|unauthorized|forbidden|timeout|timed out|unexpected eof|no space left on device|connection refused|cannot|unable to|could not|not found|no such file|manifest unknown|permission denied' || true)"
+  if [ -n "$error_lines" ]; then
+    printf '%s\n' "$error_lines" >"$errfile"
+  else
+    printf 'Command failed with exit status %s. Full output: %s\n' "$command_status" "$logfile" >"$errfile"
+  fi
+  return "$command_status"
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 __run_docker_script() {
@@ -1928,7 +1940,7 @@ __execute_buildx() {
   logscript_file="$logscript_dir/$_log_repo-${tag_version}.sh"
   pretty_name="${set_tag/:*/}"
   if [ -n "$BUILDX_CUSTOM_LOG_RUNALL_DIR" ] && [ -n "$BUILDX_CUSTOM_LOG_RUNALL_FILE" ]; then
-    # When running 'buildx all', stdout aggregates into shared log; stderr still per-dockerfile
+    # When running 'buildx all', complete output aggregates into the shared log.
     logfile="$BUILDX_CUSTOM_LOG_RUNALL_FILE"
     logfolder="$BUILDX_CUSTOM_LOG_RUNALL_DIR"
   fi
@@ -1947,7 +1959,7 @@ __execute_buildx() {
     printf_green "Successfully built container: $set_tag $ADDITIONAL_PRETTY"
     # Remove .build_failed on success — each Dockerfile has its own versioned file, no collision risk
     [ -f "$BUILDX_FAILED_LOG" ] && rm -f "$BUILDX_FAILED_LOG"
-    # Remove .err on success — it only contains progress output, not actual errors
+    # Remove stale failure diagnostics after a successful build.
     [ -f "$BUILDX_CUSTOM_ERR_FILE" ] && rm -f "$BUILDX_CUSTOM_ERR_FILE"
     if [ "$BUILDX_NO_PULL" != "no" ]; then
       printf '%bPulling the updated image%b: ' "${GREEN}" "${NC}"
