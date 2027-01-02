@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202701020856-git
+##@Version           :  202701020908-git
 # @Author            :  Jason Hempstead
 # @Contact           :  jason@casjaysdev.pro
 # @License           :  WTFPL
@@ -9,7 +9,7 @@
 # @Created           :  Friday, Feb 05, 2021 11:22 EST
 # @File              :  gitadmin
 # @Description       :  autocomplete for gitadmin
-# @Changelog         :  Add AI command and alias completions
+# @Changelog         :  Complete AI commit, push, PR, and issue commands
 # @TODO              :
 # @Other             :
 # @Resource          :
@@ -106,9 +106,11 @@ _gitadmin() {
 
     ai)
       if [ "$prev" = "ai" ]; then
-        COMPREPLY=($(compgen -W 'branch br help' -- "$cur"))
+        COMPREPLY=($(compgen -W 'status branch br commit push pr issue issues help' -- "$cur"))
       elif [[ "$prev" = "branch" || "$prev" = "br" ]]; then
         COMPREPLY=($(compgen -W 'start status commit finish help' -- "$cur"))
+      elif [[ "$prev" = "issue" || "$prev" = "issues" ]]; then
+        COMPREPLY=($(compgen -W 'list view create help' -- "$cur"))
       fi
       ;;
 

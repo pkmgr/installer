@@ -1,5 +1,5 @@
 .\" Manpage for gitadmin
-.TH man 1 "02 Jan 2027" "202701020856-git" "gitadmin"
+.TH man 1 "02 Jan 2027" "202701020908-git" "gitadmin"
 
 .SH NAME
 gitadmin \- Comprehensive Git repository management across multiple platforms
@@ -86,24 +86,40 @@ Squash commits using specified method
 .SH AI COMMAND INTERFACE
 .TP
 .B gitadmin ai
-Print the AI agent guide with the complete task workflow and safety rules. The same guide is available with \fBgitadmin ai help\fR.
+Print the complete AI agent guide, including commands, workflow order, and safety rules.
 .TP
-.B gitadmin ai br|branch <command> [directory] [arguments]
-Manage temporary local AI task branches. \fBbr\fR and \fBbranch\fR are aliases. Use \fBgitadmin ai br help\fR for the detailed workflow.
+.B gitadmin ai status [directory]
+Show the repository, default branch, current branch, and worktree state.
 .TP
-.B gitadmin ai br start [directory] [task-name]
-Create a local \fBai/\fR task branch from the configured default branch. Requires a clean, synchronized default branch.
+.B gitadmin ai br|branch start [directory] [task-name]
+Create a clean local \fBai/\fR task branch from the current origin default branch. \fBbr\fR is an alias for \fBbranch\fR.
 .TP
-.B gitadmin ai br status [directory]
-Show the current branch and working tree state.
+.B gitadmin ai br|branch commit [directory] <message>
+Stage and commit all task changes locally. This command does not push.
 .TP
-.B gitadmin ai br commit [directory] <message>
-Stage all changes and create a local commit with the supplied message. Does not push.
+.B gitadmin ai br|branch finish [directory]
+Rebase the local AI task branch on the latest origin default branch, push its commits to that default branch, and delete the local task branch after a successful push.
 .TP
-.B gitadmin ai br finish [directory]
-Rebase the local task branch onto the latest remote default branch, push only the default branch ref, and delete the local task branch after a successful push.
+.B gitadmin ai commit [directory] <message>
+Stage all changes, commit with the supplied message, and push only to origin's configured default branch. On an \fBai/\fR task branch, commit locally and finish the task by pushing its commits to the default branch. It never pushes an AI task branch.
+.TP
+.B gitadmin ai push [directory]
+Push the clean default branch to origin. On a local \fBai/\fR task branch, finish the task by pushing its commits to the default branch. Other branches are rejected. Git's configured origin push URLs are honored.
+.TP
+.B gitadmin ai pr [directory]
+Open a pull request using origin's default branch as the head and upstream's default branch as the base. Requires distinct remotes and GitHub CLI \fBgh\fR authenticated to the target host. The origin head branch must exist remotely and match the clean local default branch.
+.TP
+.B gitadmin ai issue list [directory] [limit]
+List issues for upstream when configured, otherwise origin. The default limit is 30.
+.TP
+.B gitadmin ai issue view [directory] <number>
+Show one issue from upstream when configured, otherwise origin.
+.TP
+.B gitadmin ai issue create [directory] <title> <body>
+Create an issue on upstream when configured, otherwise origin.
 .PP
-Task branches are local only. The workflow never creates or pushes a remote task branch. Do not run \fBgit push\fR, \fBgitadmin push\fR, or \fBgitcommit\fR while on an AI task branch. Dirty trees, rebase conflicts, and push failures stop the workflow and retain the task branch.
+The issue command also accepts the plural alias \fBissues\fR.
+Issue and pull request commands require GitHub CLI \fBgh\fR authenticated to the target host; commands disable interactive prompts. AI task branches are local only; no AI command pushes a task branch. Dirty trees, rebase conflicts, and push failures stop without deleting task work.
 
 .SH REMOTE MANAGEMENT COMMANDS
 .TP
@@ -506,14 +522,17 @@ Show the complete AI command guide for an agent.
 .B gitadmin ai br start . fix-logging
 Create a local task branch in the current repository.
 .TP
-.B gitadmin ai br commit . "Fix file logging"
-Commit the task changes locally without pushing the task branch
+.B gitadmin ai commit . "Fix file logging"
+Stage, commit, and push the task changes to origin's default branch.
+.TP
+.B gitadmin ai issue list .
+List issues for upstream, or origin when no upstream remote exists.
 .TP
 .B gitadmin ai br status .
 Show the current branch and working tree state.
 .TP
-.B gitadmin ai br finish .
-Push the task commits to the configured default branch and remove the local task branch
+.B gitadmin ai pr .
+Open a pull request from origin's default branch to upstream's default branch.
 
 .SH SUPPORTED PLATFORMS
 gitadmin supports comprehensive repository management across:

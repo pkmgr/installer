@@ -67,8 +67,8 @@ containers/     Dockerfiles + docker-compose.yml for distro testing
 - `proxmox-cli` — Proxmox VE management helpers
 
 **Development tooling**
-- `gitcommit` — sign + commit + push wrapper (the only commit path)
-- `gitadmin` — repository administration and GitHub-to-Gitea/Forgejo imports, including available repository and owner metadata; AI task branches stay local until their commits are pushed to the configured default branch
+- `gitcommit` — standard sign + commit + push wrapper; `gitadmin ai commit` provides a direct AI agent workflow for staged commits and default-branch pushes
+- `gitadmin` — repository administration and GitHub-to-Gitea/Forgejo imports, including available repository and owner metadata; its AI commands manage local task branches, push commits only to origin's default branch, open pull requests against upstream, and manage issues
 - `gen-changelog` — generate changelogs from git history
 - `buildx` — multi-arch container image builder (Docker BuildKit wrapper)
 - `dockermgr` — Docker image/container management

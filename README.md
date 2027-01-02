@@ -24,8 +24,11 @@ IceS 0.x, and Tor from the binmgr repositories.
 `gitadmin private migrate` imports GitHub repository data and available
 metadata into Gitea/Forgejo; new imports are one-time copies, while existing
 mirrors still sync. User profile updates require a Gitea administrator token.
-`gitadmin ai` gives agents a local task-branch workflow; it keeps task branches
-local and pushes their commits only to the configured default branch.
+`gitadmin ai` gives agents compact commands for status, task branches, commit
+and push to origin's default branch, pull requests to upstream, and issue
+management. AI task branches stay local and are never pushed as remote branches.
+Pull request and issue commands require the GitHub CLI `gh` authenticated to
+the target host.
 `translate --to LANG` translates text to the required target language; the
 source language defaults to English (`en`).
 `acme-cli` dry-runs use the selected ACME server; with `--prod`, Certbot may

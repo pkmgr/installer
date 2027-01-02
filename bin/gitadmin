@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202701020856-git
+##@Version           :  202701020908-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  jason@casjaysdev.pro
 # @@License          :  WTFPL
@@ -10,7 +10,7 @@
 # @@Created          :  Monday, Aug 08, 2022 23:22 EDT
 # @@File             :  gitadmin
 # @@Description      :  push/clone/pull from github/gitlab/private/bitbucket/codeberg/forgejo/gitea/gogs/azure/aws repos
-# @@Changelog        :  Document AI-only local task branch workflow
+# @@Changelog        :  Expand AI repository workflow commands
 # @@TODO             :  Continue local variable cleanup
 # @@Other            :  Somethings may be broken due to variable changes
 # @@Resource         :
@@ -21,7 +21,7 @@
 # shellcheck disable=SC1001,SC1003,SC2001,SC2003,SC2016,SC2031,SC2090,SC2115,SC2120,SC2155,SC2199,SC2229,SC2317,SC2329
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 APPNAME="${0##*/}"
-VERSION="202701020856-git"
+VERSION="202701020908-git"
 USER="${SUDO_USER:-$USER}"
 RUN_USER="${RUN_USER:-$USER}"
 USER_HOME="${USER_HOME:-$HOME}"
@@ -312,7 +312,7 @@ __help() {
   __printf_line "log                                    - Show the git log"
   __printf_line "lfs                                    - Run lfs commands"
   __printf_line "branch                                 - Rename the current branch"
-  __printf_line "ai [br|branch] [command]                 - AI task workflow; run 'ai' for agent help"
+  __printf_line "ai <command>                           - AI repo workflow; run 'ai' for agent help"
   __printf_line "commit                                 - Commit the current changes"
   __printf_line "update                                 - Run git pull on all repos"
   __printf_line "backup                                 - backup all repos"
@@ -6091,7 +6091,7 @@ __git_smart_merge() {
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 __gitadmin_ai_branch_help() {
   __printf_head "AI Temporary Branch Workflow"
-  __printf_opts "Usage: gitadmin ai [branch|br] <command> [directory] [arguments]"
+  __printf_opts "Usage: gitadmin ai br <command> [directory] [arguments]"
   __printf_line "start [directory] [task-name]           - Create a local ai/ task branch from default"
   __printf_line "status [directory]                      - Show branch and working tree state"
   __printf_line "commit [directory] <message>             - Stage all changes and commit locally"
@@ -6107,31 +6107,38 @@ __gitadmin_ai_branch_help() {
   __printf_line "Finish rebases onto origin's default branch and pushes only that branch ref"
   __printf_line "The local task branch is deleted only after the default-branch push succeeds"
   __printf_line "Dirty trees, conflicts, stale local default branches, and push errors stop the workflow"
-  __printf_line "Do not run git push, gitadmin push, or gitcommit while on an AI task branch"
+  __printf_line "Use 'gitadmin ai push' or 'gitadmin ai commit' to send work to the default branch"
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 __gitadmin_ai_help() {
   __printf_head "AI Command Interface"
-  __printf_opts "Usage: gitadmin ai [br|branch] <command> [arguments]"
-  __printf_line "br|branch start [directory] [task-name] - Create a local task branch"
-  __printf_line "br|branch status [directory]            - Show repo and branch state"
-  __printf_line "br|branch commit [directory] <message>  - Commit changes locally"
-  __printf_line "br|branch finish [directory]            - Push commits to default branch"
-  __printf_line "br|branch help                          - Show branch workflow details"
+  __printf_opts "Usage: gitadmin ai <command> [directory] [arguments]"
+  __printf_line "status [directory]                      - Show repo and branch state"
+  __printf_line "branch|br start [directory] [name]       - Create a local task branch"
+  __printf_line "branch|br status [directory]             - Show task branch state"
+  __printf_line "branch|br commit [directory] <message>   - Commit changes locally"
+  __printf_line "branch|br finish [directory]             - Push task commits to default"
+  __printf_line "branch|br help                          - Show branch workflow help"
+  __printf_line "commit [directory] <message>            - Add, commit, and push to origin default"
+  __printf_line "push [directory]                        - Push to origin default only"
+  __printf_line "pr [directory]                          - Open PR from origin default to upstream default"
+  __printf_line "issue|issues list|view|create [args]     - Manage issues via gh"
+  __printf_line "Commits use the supplied message and configured Git author identity"
+  __printf_line "PR and issue commands require gh authenticated to the target host"
   __printf_line "help                                   - Show this guide"
   __printf_head "AI agent workflow"
   __printf_line "1. Read this guide with 'gitadmin ai' before changing a repository"
-  __printf_line "2. Read branch rules with 'gitadmin ai br help'"
-  __printf_line "3. Start on a clean default branch: 'gitadmin ai br start [directory] [task-name]'"
-  __printf_line "4. Inspect state with 'gitadmin ai br status [directory]'"
-  __printf_line "5. Commit locally with 'gitadmin ai br commit [directory] <message>'"
-  __printf_line "6. Finish with 'gitadmin ai br finish [directory]'"
+  __printf_line "2. Start work with 'gitadmin ai br start [directory] [task-name]'"
+  __printf_line "3. Inspect changes with 'gitadmin ai status [directory]'"
+  __printf_line "4. Complete work with 'gitadmin ai commit [directory] <message>'"
+  __printf_line "5. Open an upstream PR with 'gitadmin ai pr [directory]' when configured"
   __printf_head "Safety rules"
-  __printf_line "Use only these gitadmin ai commands for task branch operations"
-  __printf_line "The workflow never creates or pushes a remote task branch"
-  __printf_line "finish pushes task commits to the configured default branch only"
-  __printf_line "Dirty trees, conflicts, and push failures stop and retain the task branch"
-  __printf_line "Do not use git push, gitadmin push, or gitcommit on an AI task branch"
+  __printf_line "No AI task branch is ever pushed as a remote branch"
+  __printf_line "commit and push target origin's configured default branch only"
+  __printf_line "git push origin honors all configured origin push URLs"
+  __printf_line "pr uses origin's default as its head and upstream's default as its base"
+  __printf_line "issue commands target upstream when configured; otherwise origin"
+  __printf_line "Dirty trees, conflicts, and failed pushes stop without deleting task work"
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 __gitadmin_ai_branch_resolve_repo() {
@@ -6246,6 +6253,11 @@ __gitadmin_ai_branch_status() {
   local repo="$GITADMIN_CWD"
   local current_branch=""
   local main_branch=""
+  if [ "$#" -eq 1 ] && [ "$1" = "help" ]; then
+    __printf_line "Usage: gitadmin ai status [directory]"
+    __printf_line "Show the current branch, configured default branch, and worktree state"
+    return 0
+  fi
   if [ "$#" -gt 0 ] && [ -d "$1" ]; then
     repo="$1"
     shift
@@ -6389,6 +6401,254 @@ __gitadmin_ai_branch() {
   *)
     printf_red "Unknown AI branch command: $action"
     __gitadmin_ai_branch_help
+    return 64
+    ;;
+  esac
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_remote_slug() {
+  local repo="$1"
+  local remote="$2"
+  local remote_url=""
+  local authority=""
+  local host=""
+  local path=""
+  if ! remote_url="$(git -C "$repo" remote get-url "$remote" 2>/dev/null)"; then
+    printf_red "Remote '$remote' is not configured"
+    return 69
+  fi
+  case "$remote_url" in
+  *://*)
+    authority="${remote_url#*://}"
+    host="${authority%%/*}"
+    path="${authority#*/}"
+    host="${host##*@}"
+    host="${host%%:*}"
+    ;;
+  *@*:*)
+    host="${remote_url##*@}"
+    host="${host%%:*}"
+    path="${remote_url#*:}"
+    ;;
+  *)
+    printf_red "Unsupported $remote remote URL format"
+    return 78
+    ;;
+  esac
+  path="${path%%\?*}"
+  path="${path%.git}"
+  if [ -z "$host" ] || [[ ! "$path" =~ ^[^/]+/[^/]+$ ]]; then
+    printf_red "Could not identify an owner/repository from $remote remote"
+    return 78
+  fi
+  printf '%s/%s\n' "$host" "$path"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_require_gh() {
+  if ! command -v gh >/dev/null 2>&1; then
+    printf_red "GitHub CLI 'gh' is required for AI pull request and issue commands"
+    return 69
+  fi
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_require_gh_auth() {
+  local host="$1"
+  if ! GH_PROMPT_DISABLED=1 gh auth status --hostname "$host" >/dev/null 2>&1; then
+    printf_red "GitHub CLI is not authenticated to $host; authenticate gh before using this command"
+    return 69
+  fi
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_push() {
+  local repo="$1"
+  local current_branch=""
+  local default_branch=""
+  current_branch="$(git -C "$repo" branch --show-current 2>/dev/null)"
+  case "$current_branch" in
+  ai/*)
+    __gitadmin_ai_branch_finish "$repo"
+    return $?
+    ;;
+  esac
+  default_branch="$(__gitadmin_ai_branch_default "$repo")" || return $?
+  if [ "$current_branch" != "$default_branch" ]; then
+    printf_red "AI pushes are restricted to origin/$default_branch; use an AI task branch or switch to the default branch"
+    return 1
+  fi
+  __gitadmin_ai_branch_clean "$repo" || return $?
+  __gitadmin_ai_branch_fetch "$repo" "$default_branch" || return $?
+  if ! git -C "$repo" push origin "refs/heads/$default_branch:refs/heads/$default_branch"; then
+    printf_red "Could not push origin/$default_branch; local commits were kept"
+    return 1
+  fi
+  printf_green "Pushed $default_branch to origin without creating an AI task branch"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_commit() {
+  local repo="$GITADMIN_CWD"
+  local message=""
+  local current_branch=""
+  local default_branch=""
+  if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+    repo="$1"
+    shift
+  fi
+  if [ "$#" -eq 1 ] && [ "$1" = "help" ]; then
+    __printf_line "Usage: gitadmin ai commit [directory] <message>"
+    __printf_line "Stage all changes, commit with the supplied message, and push to origin's default branch"
+    __printf_line "On an ai/ task branch, commit locally and finish on origin's default branch"
+    return 0
+  fi
+  message="$*"
+  if [ -z "$message" ]; then
+    printf_red "Usage: gitadmin ai commit [directory] <message>"
+    return 64
+  fi
+  repo="$(__gitadmin_ai_branch_resolve_repo "$repo")" || return $?
+  current_branch="$(git -C "$repo" branch --show-current 2>/dev/null)"
+  case "$current_branch" in
+  ai/*)
+    __gitadmin_ai_branch_commit "$repo" "$message" || return $?
+    __gitadmin_ai_branch_finish "$repo"
+    return $?
+    ;;
+  esac
+  default_branch="$(__gitadmin_ai_branch_default "$repo")" || return $?
+  if [ "$current_branch" != "$default_branch" ]; then
+    printf_red "AI commit is restricted to the default branch or a local ai/ task branch"
+    return 1
+  fi
+  if [ -z "$(git -C "$repo" status --porcelain --untracked-files=all)" ]; then
+    printf_red "There are no changes to commit"
+    return 1
+  fi
+  if ! git -C "$repo" add --all; then
+    printf_red "Could not stage AI changes"
+    return 1
+  fi
+  if ! git -C "$repo" commit $(__gitadmin_sign_flag "$repo") -m "$message"; then
+    printf_red "AI commit failed; no push was attempted"
+    return 1
+  fi
+  __gitadmin_ai_push "$repo"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_pr() {
+  local repo="$GITADMIN_CWD"
+  local origin_slug=""
+  local upstream_slug=""
+  local origin_path=""
+  local origin_owner=""
+  local origin_branch=""
+  local upstream_branch=""
+  local current_branch=""
+  local local_default_head=""
+  local remote_default_head=""
+  if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+    repo="$1"
+    shift
+  fi
+  if [ "$#" -eq 1 ] && [ "$1" = "help" ]; then
+    __printf_line "Usage: gitadmin ai pr [directory]"
+    __printf_line "Open a PR from origin's default branch to upstream's default branch"
+    __printf_line "Requires a clean synchronized default branch, distinct remotes, and gh"
+    return 0
+  fi
+  if [ "$#" -gt 0 ]; then
+    printf_red "Usage: gitadmin ai pr [directory]"
+    return 64
+  fi
+  repo="$(__gitadmin_ai_branch_resolve_repo "$repo")" || return $?
+  __gitadmin_ai_require_gh || return $?
+  origin_slug="$(__gitadmin_ai_remote_slug "$repo" origin)" || return $?
+  upstream_slug="$(__gitadmin_ai_remote_slug "$repo" upstream)" || return $?
+  __gitadmin_ai_require_gh_auth "${upstream_slug%%/*}" || return $?
+  if [ "$origin_slug" = "$upstream_slug" ]; then
+    printf_red "AI pull requests need distinct origin and upstream repositories"
+    return 78
+  fi
+  origin_branch="$(__gitadmin_ai_branch_default "$repo")" || return $?
+  current_branch="$(git -C "$repo" branch --show-current 2>/dev/null)"
+  if [ "$current_branch" != "$origin_branch" ]; then
+    printf_red "Run AI pull requests from the local default branch ($origin_branch) after committing task work"
+    return 1
+  fi
+  __gitadmin_ai_branch_clean "$repo" || return $?
+  __gitadmin_ai_branch_fetch "$repo" "$origin_branch" || return $?
+  local_default_head="$(git -C "$repo" rev-parse "refs/heads/$origin_branch" 2>/dev/null)" || return 1
+  remote_default_head="$(git -C "$repo" rev-parse "refs/remotes/origin/$origin_branch" 2>/dev/null)" || return 1
+  if [ "$local_default_head" != "$remote_default_head" ]; then
+    printf_red "Push origin/$origin_branch and synchronize the local default branch before opening a PR"
+    return 1
+  fi
+  origin_path="${origin_slug#*/}"
+  origin_owner="${origin_path%%/*}"
+  if ! upstream_branch="$(GH_PROMPT_DISABLED=1 gh repo view "$upstream_slug" --json defaultBranchRef --jq '.defaultBranchRef.name' 2>/dev/null)" || [ -z "$upstream_branch" ]; then
+    printf_red "Could not read the upstream default branch with gh"
+    return 69
+  fi
+  GH_PROMPT_DISABLED=1 gh pr create --repo "$upstream_slug" --base "$upstream_branch" --head "$origin_owner:$origin_branch" --fill
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_issue() {
+  local action="${1:-help}"
+  local repo="$GITADMIN_CWD"
+  local target_remote="origin"
+  local target_slug=""
+  local issue_number=""
+  local title=""
+  local body=""
+  if [ "$#" -gt 0 ]; then
+    shift
+  fi
+  if [ "$action" = "help" ]; then
+    __printf_line "Usage: gitadmin ai issue <list|view|create> [directory] [arguments]"
+    __printf_line "list [directory] [limit]                 - List issues (default: 30)"
+    __printf_line "view [directory] <number>                - Show one issue"
+    __printf_line "create [directory] <title> <body>        - Create an issue"
+    __printf_line "Issues use upstream when configured, otherwise origin"
+    return 0
+  fi
+  if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+    repo="$1"
+    shift
+  fi
+  if git -C "$repo" remote get-url upstream >/dev/null 2>&1; then
+    target_remote="upstream"
+  fi
+  repo="$(__gitadmin_ai_branch_resolve_repo "$repo")" || return $?
+  __gitadmin_ai_require_gh || return $?
+  target_slug="$(__gitadmin_ai_remote_slug "$repo" "$target_remote")" || return $?
+  __gitadmin_ai_require_gh_auth "${target_slug%%/*}" || return $?
+  case "$action" in
+  list)
+    local limit="${1:-30}"
+    if [ "$#" -gt 1 ] || [[ ! "$limit" =~ ^[1-9][0-9]*$ ]]; then
+      printf_red "Usage: gitadmin ai issue list [directory] [limit]"
+      return 64
+    fi
+    GH_PROMPT_DISABLED=1 gh issue list --repo "$target_slug" --limit "$limit"
+    ;;
+  view)
+    if [ "$#" -ne 1 ]; then
+      printf_red "Usage: gitadmin ai issue view [directory] <number>"
+      return 64
+    fi
+    issue_number="$1"
+    GH_PROMPT_DISABLED=1 gh issue view "$issue_number" --repo "$target_slug"
+    ;;
+  create)
+    if [ "$#" -lt 2 ]; then
+      printf_red "Usage: gitadmin ai issue create [directory] <title> <body>"
+      return 64
+    fi
+    title="$1"
+    shift
+    body="$*"
+    GH_PROMPT_DISABLED=1 gh issue create --repo "$target_slug" --title "$title" --body "$body"
+    ;;
+  *)
+    printf_red "Unknown AI issue command: $action"
     return 64
     ;;
   esac
@@ -8609,6 +8869,43 @@ ai)
   branch | br)
     shift 1
     __gitadmin_ai_branch "$@"
+    exit $?
+    ;;
+  status)
+    shift 1
+    __gitadmin_ai_branch_status "$@"
+    exit $?
+    ;;
+  commit)
+    shift 1
+    __gitadmin_ai_commit "$@"
+    exit $?
+    ;;
+  push)
+    shift 1
+    if [ "$#" -eq 1 ] && [ "$1" = "help" ]; then
+      __printf_line "Usage: gitadmin ai push [directory]"
+      __printf_line "Push only origin's default branch; on ai/*, finish to that branch"
+      exit 0
+    fi
+    if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+      repo="$(__gitadmin_ai_branch_resolve_repo "$1")" || exit $?
+      shift 1
+    else
+      repo="$(__gitadmin_ai_branch_resolve_repo "$GITADMIN_CWD")" || exit $?
+    fi
+    [ "$#" -eq 0 ] || { printf_red "Usage: gitadmin ai push [directory]"; exit 64; }
+    __gitadmin_ai_push "$repo"
+    exit $?
+    ;;
+  pr)
+    shift 1
+    __gitadmin_ai_pr "$@"
+    exit $?
+    ;;
+  issue | issues)
+    shift 1
+    __gitadmin_ai_issue "$@"
     exit $?
     ;;
   help)

@@ -114,7 +114,7 @@ Dependency graph takes priority over label order. Numbered/lettered sequence is 
 - **Don't re-read after editing** — exception: re-read `COMMIT_MESS` once before `gitcommit` to verify it matches the diff
 - **Don't spawn agents for small tasks** — 2–3 direct tool calls: do it inline
 - **Haiku for trivial tasks** — renames, single-line edits, simple lookups, mechanical refactors
-- **Agents never commit** — agents edit and report back; main instance reviews the diff, writes `COMMIT_MESS`, runs `gitcommit`
+- **Agents use `gitadmin ai` only for target repositories**; Codex changes to this project use `COMMIT_MESS` and `gitcommit`
 
 ---
 
@@ -122,7 +122,14 @@ Dependency graph takes priority over label order. Numbered/lettered sequence is 
 
 The `bin/gitcommit` wrapper must not be inspected during ordinary commit tasks. When the user explicitly requests debugging or changes to that script, inspect and edit it as needed; the commit workflow restriction is not a blanket prohibition on maintaining the wrapper.
 
-### The only commit path
+### Standard commit path and AI runtime exception
+
+For Codex changes to this repository, use the `gitcommit` workflow below. The
+`gitadmin ai` commands are a separate runtime interface for an AI operating on
+another repository: `ai commit` stages changes, commits with the supplied
+message, and pushes only to origin's default branch. On an `ai/` task branch it
+commits locally and pushes the commits to the default branch without pushing
+the task branch. This runtime command does not use `COMMIT_MESS` or `gitcommit`.
 
 ```bash
 # 1. Check what changed
@@ -165,8 +172,8 @@ gitcommit --dir /absolute/path/to/project all
 
 ### Forbidden
 
-- `git commit` — skips signing
-- `git push` — use `gitcommit push` instead
+- `git commit` — skips signing (except inside the explicit `gitadmin ai` runtime commands)
+- `git push` — use `gitcommit push` for project maintenance (the `gitadmin ai` runtime commands enforce their own origin/default-branch rules)
 - `-m`/`--message` flag — always use COMMIT_MESS
 - `gitcommit ai` / `gitcommit random` / `gitcommit custom` — bypass message file
 
@@ -640,7 +647,7 @@ Lifecycle:
 
 Decisions and conventions established — not a work log.
 
-- **2026-01**: Established AI workflow; `gitcommit` as sole commit path; comment-above-code standard
+- **2026-01**: Established the standard `gitcommit` project-maintenance path; comment-above-code standard
 - **2026-01**: `__install_from_archive` / `__install_from_binary` unified helpers in setupmgr
 - **2026-04**: UUOC elimination — `APPNAME="${0##*/}"`, bash builtins over forks, `[[ ]]` throughout
 - **2026-04**: UUOC applied to templates/ (bash-only; sh/fish/zsh skipped)
