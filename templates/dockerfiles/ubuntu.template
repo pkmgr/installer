@@ -3,7 +3,7 @@ cat <<EOF
 ARG IMAGE_NAME="$name"
 ARG PHP_SERVER="$name"
 ARG BUILD_DATE="$build_date"
-ARG LANGUAGE="en_US.UTF-8"
+ARG LANGUAGE="C.UTF-8"
 ARG TIMEZONE="America/New_York"
 ARG WWW_ROOT_DIR="${WWW_ROOT_DIR:-/usr/local/share/httpd/default}"
 ARG PATH="/usr/local/etc/docker/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"

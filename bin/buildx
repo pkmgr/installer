@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202701020804-git
+##@Version           :  202701020947-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  jason@casjaysdev.pro
 # @@License          :  WTFPL
@@ -21,7 +21,7 @@
 # shellcheck disable=SC1001,SC1003,SC2001,SC2003,SC2016,SC2031,SC2090,SC2115,SC2120,SC2155,SC2199,SC2229,SC2317,SC2329
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 APPNAME="${0##*/}"
-VERSION="202701020804-git"
+VERSION="202701020947-git"
 USER="${SUDO_USER:-$USER}"
 RUN_USER="${RUN_USER:-$USER}"
 USER_HOME="${USER_HOME:-$HOME}"
@@ -1601,7 +1601,7 @@ __parse_dockerfile_labels() {
   local _LICENSE="${LICENSE:-WTFPL}"
   local _GIT_COMMIT="${GIT_COMMIT:-$(git -C "${BUILDX_CWD:-.}" rev-parse HEAD 2>/dev/null || echo 'unknown')}"
   local _TIMEZONE="${TIMEZONE:-${TZ:-America/New_York}}"
-  local _LANGUAGE="${LANGUAGE:-en_US.UTF-8}"
+  local _LANGUAGE="${LANGUAGE:-C.UTF-8}"
   
   # Parse LABEL instructions from Dockerfile, handling multi-line LABELs with backslash
   while IFS= read -r line; do
@@ -1703,7 +1703,7 @@ __run_docker_build() {
   local BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y%m%d%H%M')}"
   local BUILD_VERSION="${BUILD_VERSION:-$BUILD_DATE}"
   local TIMEZONE="${TIMEZONE:-${TZ:-America/New_York}}"
-  local LANGUAGE="${LANGUAGE:-en_US.UTF-8}"
+  local LANGUAGE="${LANGUAGE:-C.UTF-8}"
   IMAGE_NAME="${IMAGE_NAME:-${image_name:-container}}"
   LICENSE="${LICENSE:-WTFPL}"
   TZ="${TZ:-$TIMEZONE}"
