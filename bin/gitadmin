@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202612311230-git
+##@Version           :  202701020856-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  jason@casjaysdev.pro
 # @@License          :  WTFPL
@@ -10,7 +10,7 @@
 # @@Created          :  Monday, Aug 08, 2022 23:22 EDT
 # @@File             :  gitadmin
 # @@Description      :  push/clone/pull from github/gitlab/private/bitbucket/codeberg/forgejo/gitea/gogs/azure/aws repos
-# @@Changelog        :  Verify GitHub owners before repo creation and copy available profile and repo metadata during migration
+# @@Changelog        :  Document AI-only local task branch workflow
 # @@TODO             :  Continue local variable cleanup
 # @@Other            :  Somethings may be broken due to variable changes
 # @@Resource         :
@@ -21,7 +21,7 @@
 # shellcheck disable=SC1001,SC1003,SC2001,SC2003,SC2016,SC2031,SC2090,SC2115,SC2120,SC2155,SC2199,SC2229,SC2317,SC2329
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 APPNAME="${0##*/}"
-VERSION="202612311230-git"
+VERSION="202701020856-git"
 USER="${SUDO_USER:-$USER}"
 RUN_USER="${RUN_USER:-$USER}"
 USER_HOME="${USER_HOME:-$HOME}"
@@ -312,6 +312,7 @@ __help() {
   __printf_line "log                                    - Show the git log"
   __printf_line "lfs                                    - Run lfs commands"
   __printf_line "branch                                 - Rename the current branch"
+  __printf_line "ai [br|branch] [command]                 - AI task workflow; run 'ai' for agent help"
   __printf_line "commit                                 - Commit the current changes"
   __printf_line "update                                 - Run git pull on all repos"
   __printf_line "backup                                 - backup all repos"
@@ -6088,6 +6089,311 @@ __git_smart_merge() {
   return 0
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_help() {
+  __printf_head "AI Temporary Branch Workflow"
+  __printf_opts "Usage: gitadmin ai [branch|br] <command> [directory] [arguments]"
+  __printf_line "start [directory] [task-name]           - Create a local ai/ task branch from default"
+  __printf_line "status [directory]                      - Show branch and working tree state"
+  __printf_line "commit [directory] <message>             - Stage all changes and commit locally"
+  __printf_line "finish [directory]                      - Rebase, push only default, and delete task branch"
+  __printf_line "help                                   - Show this AI workflow and safety rules"
+  __printf_line "Local commits use the configured Git author identity"
+  __printf_head "Required workflow"
+  __printf_line "1. Start from a clean, current default branch"
+  __printf_line "2. Make changes, then commit with this command"
+  __printf_line "3. Finish only after all task changes are committed"
+  __printf_head "Safety rules"
+  __printf_line "Task branches use the local ai/ prefix and are never pushed as remote branches"
+  __printf_line "Finish rebases onto origin's default branch and pushes only that branch ref"
+  __printf_line "The local task branch is deleted only after the default-branch push succeeds"
+  __printf_line "Dirty trees, conflicts, stale local default branches, and push errors stop the workflow"
+  __printf_line "Do not run git push, gitadmin push, or gitcommit while on an AI task branch"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_help() {
+  __printf_head "AI Command Interface"
+  __printf_opts "Usage: gitadmin ai [br|branch] <command> [arguments]"
+  __printf_line "br|branch start [directory] [task-name] - Create a local task branch"
+  __printf_line "br|branch status [directory]            - Show repo and branch state"
+  __printf_line "br|branch commit [directory] <message>  - Commit changes locally"
+  __printf_line "br|branch finish [directory]            - Push commits to default branch"
+  __printf_line "br|branch help                          - Show branch workflow details"
+  __printf_line "help                                   - Show this guide"
+  __printf_head "AI agent workflow"
+  __printf_line "1. Read this guide with 'gitadmin ai' before changing a repository"
+  __printf_line "2. Read branch rules with 'gitadmin ai br help'"
+  __printf_line "3. Start on a clean default branch: 'gitadmin ai br start [directory] [task-name]'"
+  __printf_line "4. Inspect state with 'gitadmin ai br status [directory]'"
+  __printf_line "5. Commit locally with 'gitadmin ai br commit [directory] <message>'"
+  __printf_line "6. Finish with 'gitadmin ai br finish [directory]'"
+  __printf_head "Safety rules"
+  __printf_line "Use only these gitadmin ai commands for task branch operations"
+  __printf_line "The workflow never creates or pushes a remote task branch"
+  __printf_line "finish pushes task commits to the configured default branch only"
+  __printf_line "Dirty trees, conflicts, and push failures stop and retain the task branch"
+  __printf_line "Do not use git push, gitadmin push, or gitcommit on an AI task branch"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_resolve_repo() {
+  local requested_repo="${1:-$GITADMIN_CWD}"
+  local repo_root=""
+  if ! repo_root="$(git -C "$requested_repo" rev-parse --show-toplevel 2>/dev/null)"; then
+    printf_red "Not a git repository: $requested_repo"
+    return 66
+  fi
+  printf '%s\n' "$repo_root"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_default() {
+  local repo="$1"
+  local remote_head=""
+  local branch=""
+  remote_head="$(git -C "$repo" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+  case "$remote_head" in
+  origin/*) branch="${remote_head#origin/}" ;;
+  *) branch="${GITADMIN_DEFAULT_BRANCH:-main}" ;;
+  esac
+  if ! git -C "$repo" check-ref-format --branch "$branch" >/dev/null 2>&1; then
+    printf_red "Invalid configured default branch: $branch"
+    return 78
+  fi
+  printf '%s\n' "$branch"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_fetch() {
+  local repo="$1"
+  local branch="$2"
+  if ! git -C "$repo" remote get-url origin >/dev/null 2>&1; then
+    printf_red "AI branch workflow requires an origin remote"
+    return 69
+  fi
+  if ! git -C "$repo" fetch --quiet origin "$branch"; then
+    printf_red "Could not fetch origin/$branch"
+    return 69
+  fi
+  if ! git -C "$repo" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+    printf_red "Remote default branch was not found: origin/$branch"
+    return 69
+  fi
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_clean() {
+  local repo="$1"
+  local changes=""
+  changes="$(git -C "$repo" status --porcelain --untracked-files=all)" || return 1
+  if [ -n "$changes" ]; then
+    printf_red "Commit or remove all working tree changes before continuing"
+    return 1
+  fi
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_start() {
+  local repo="$GITADMIN_CWD"
+  local task_name=""
+  local branch=""
+  local main_branch=""
+  local current_branch=""
+  local remote_ref=""
+  if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+    repo="$1"
+    shift
+  fi
+  if [ "$#" -gt 1 ]; then
+    printf_red "Usage: gitadmin ai branch start [directory] [task-name]"
+    return 64
+  fi
+  task_name="${1:-task-$(date +%Y%m%d%H%M%S)}"
+  case "$task_name" in
+  ai/*) branch="$task_name" ;;
+  *) branch="ai/$task_name" ;;
+  esac
+  repo="$(__gitadmin_ai_branch_resolve_repo "$repo")" || return $?
+  __gitadmin_ai_branch_clean "$repo" || return $?
+  main_branch="$(__gitadmin_ai_branch_default "$repo")" || return $?
+  current_branch="$(git -C "$repo" branch --show-current 2>/dev/null)"
+  if [ "$current_branch" != "$main_branch" ]; then
+    printf_red "Start AI work from the default branch ($main_branch)"
+    return 1
+  fi
+  __gitadmin_ai_branch_fetch "$repo" "$main_branch" || return $?
+  remote_ref="refs/remotes/origin/$main_branch"
+  if ! git -C "$repo" merge-base --is-ancestor "refs/heads/$main_branch" "$remote_ref"; then
+    printf_red "Local $main_branch has commits that are not on origin/$main_branch"
+    return 1
+  fi
+  if [ "$(git -C "$repo" rev-parse HEAD)" != "$(git -C "$repo" rev-parse "$remote_ref")" ]; then
+    if ! git -C "$repo" merge --ff-only "$remote_ref"; then
+      printf_red "Could not fast-forward $main_branch to origin/$main_branch"
+      return 1
+    fi
+  fi
+  if ! git -C "$repo" check-ref-format --branch "$branch" >/dev/null 2>&1; then
+    printf_red "Invalid AI task branch name: $branch"
+    return 64
+  fi
+  if git -C "$repo" show-ref --verify --quiet "refs/heads/$branch" || git -C "$repo" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+    printf_red "AI task branch already exists: $branch"
+    return 1
+  fi
+  if ! git -C "$repo" switch --create "$branch" "$remote_ref"; then
+    printf_red "Could not create local AI task branch: $branch"
+    return 1
+  fi
+  printf_green "Created local AI task branch $branch from origin/$main_branch; no remote branch was created"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_status() {
+  local repo="$GITADMIN_CWD"
+  local current_branch=""
+  local main_branch=""
+  if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+    repo="$1"
+    shift
+  fi
+  if [ "$#" -gt 0 ]; then
+    printf_red "Usage: gitadmin ai branch status [directory]"
+    return 64
+  fi
+  repo="$(__gitadmin_ai_branch_resolve_repo "$repo")" || return $?
+  current_branch="$(git -C "$repo" branch --show-current 2>/dev/null)"
+  main_branch="$(__gitadmin_ai_branch_default "$repo")" || return $?
+  printf '%s\n' "Repository: $repo" "Default branch: $main_branch" "Current branch: ${current_branch:-detached HEAD}"
+  git -C "$repo" status --short --branch
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_commit() {
+  local repo="$GITADMIN_CWD"
+  local message=""
+  local current_branch=""
+  local changes=""
+  if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+    repo="$1"
+    shift
+  fi
+  message="$*"
+  if [ -z "$message" ]; then
+    printf_red "Usage: gitadmin ai branch commit [directory] <message>"
+    return 64
+  fi
+  repo="$(__gitadmin_ai_branch_resolve_repo "$repo")" || return $?
+  current_branch="$(git -C "$repo" branch --show-current 2>/dev/null)"
+  case "$current_branch" in
+  ai/*) ;;
+  *)
+    printf_red "Local AI commits are only allowed on an ai/ task branch"
+    return 1
+    ;;
+  esac
+  changes="$(git -C "$repo" status --porcelain --untracked-files=all)" || return 1
+  if [ -z "$changes" ]; then
+    printf_red "There are no changes to commit"
+    return 1
+  fi
+  if ! git -C "$repo" add --all; then
+    printf_red "Could not stage AI task changes"
+    return 1
+  fi
+  if ! git -C "$repo" commit $(__gitadmin_sign_flag "$repo") -m "$message"; then
+    printf_red "Local AI task commit failed; no branch was pushed"
+    return 1
+  fi
+  printf_green "Committed locally on $current_branch; no remote branch was pushed"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch_finish() {
+  local repo="$GITADMIN_CWD"
+  local task_branch=""
+  local main_branch=""
+  local remote_ref=""
+  local commit_count="0"
+  local worktree_branch=""
+  if [ "$#" -gt 0 ] && [ -d "$1" ]; then
+    repo="$1"
+    shift
+  fi
+  if [ "$#" -gt 0 ]; then
+    printf_red "Usage: gitadmin ai branch finish [directory]"
+    return 64
+  fi
+  repo="$(__gitadmin_ai_branch_resolve_repo "$repo")" || return $?
+  __gitadmin_ai_branch_clean "$repo" || return $?
+  task_branch="$(git -C "$repo" branch --show-current 2>/dev/null)"
+  case "$task_branch" in
+  ai/*) ;;
+  *)
+    printf_red "Finish must run on a local ai/ task branch"
+    return 1
+    ;;
+  esac
+  main_branch="$(__gitadmin_ai_branch_default "$repo")" || return $?
+  __gitadmin_ai_branch_fetch "$repo" "$main_branch" || return $?
+  remote_ref="refs/remotes/origin/$main_branch"
+  commit_count="$(git -C "$repo" rev-list --count "$remote_ref..HEAD" 2>/dev/null)" || return 1
+  if [ "$commit_count" -lt 1 ]; then
+    printf_red "AI task branch has no commits beyond origin/$main_branch"
+    return 1
+  fi
+  if git -C "$repo" show-ref --verify --quiet "refs/heads/$main_branch"; then
+    if ! git -C "$repo" merge-base --is-ancestor "refs/heads/$main_branch" "$remote_ref"; then
+      printf_red "Local $main_branch has commits that are not on origin/$main_branch"
+      return 1
+    fi
+  fi
+  worktree_branch="refs/heads/$main_branch"
+  if git -C "$repo" worktree list --porcelain | awk -v target="$worktree_branch" '$1 == "branch" && $2 == target {found=1} END {exit !found}'; then
+    printf_red "Default branch $main_branch is checked out in another worktree"
+    return 1
+  fi
+  if ! git -C "$repo" rebase "$remote_ref"; then
+    printf_red "Rebase stopped. Resolve conflicts on $task_branch, then rerun finish"
+    return 1
+  fi
+  if ! git -C "$repo" push origin "refs/heads/$task_branch:refs/heads/$main_branch"; then
+    printf_red "Could not push to origin/$main_branch; the local task branch was kept"
+    return 1
+  fi
+  if git -C "$repo" show-ref --verify --quiet "refs/heads/$main_branch"; then
+    if ! git -C "$repo" switch "$main_branch"; then
+      printf_red "Default branch was pushed, but could not switch to $main_branch"
+      return 1
+    fi
+    if ! git -C "$repo" merge --ff-only "$task_branch"; then
+      printf_red "Default branch was pushed, but could not update local $main_branch"
+      return 1
+    fi
+  else
+    if ! git -C "$repo" switch --create "$main_branch" "$task_branch"; then
+      printf_red "Default branch was pushed, but could not create local $main_branch"
+      return 1
+    fi
+    git -C "$repo" branch --set-upstream-to="origin/$main_branch" "$main_branch" >/dev/null 2>&1 || true
+  fi
+  if ! git -C "$repo" branch --delete "$task_branch"; then
+    printf_red "Changes were pushed to $main_branch, but local branch $task_branch remains"
+    return 1
+  fi
+  printf_green "Pushed changes to origin/$main_branch and deleted local task branch $task_branch"
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
+__gitadmin_ai_branch() {
+  local action="${1:-help}"
+  if [ "$#" -gt 0 ]; then
+    shift
+  fi
+  case "$action" in
+  start) __gitadmin_ai_branch_start "$@" ;;
+  status) __gitadmin_ai_branch_status "$@" ;;
+  commit) __gitadmin_ai_branch_commit "$@" ;;
+  finish) __gitadmin_ai_branch_finish "$@" ;;
+  help) __gitadmin_ai_branch_help ;;
+  *)
+    printf_red "Unknown AI branch command: $action"
+    __gitadmin_ai_branch_help
+    return 64
+    ;;
+  esac
+}
+# - - - - - - - - - - - - - - - - - - - - - - - - -
 # check for conflict markers in file
 __git_check_conflict_markers() {
   local file="$1"
@@ -7526,7 +7832,10 @@ GITADMIN_PRIVATE_GIST_DIR="${GITADMIN_PRIVATE_GIST_DIR:-$GITADMIN_DEFAULT_PROJEC
 GITADMIN_MAIN_CONF_NAME="${GITADMIN_MAIN_CONF_NAME:-gitmainconfig}"
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Generate config files
-[ -f "$GITADMIN_CONFIG_DIR/$GITADMIN_CONFIG_FILE" ] || [ "$*" = "--config" ] || INIT_CONFIG="${INIT_CONFIG:-TRUE}" __gen_config ${SETARGS:-$@}
+# AI branch commands do not require interactive configuration generation.
+if [ "${1:-}" != "ai" ]; then
+  [ -f "$GITADMIN_CONFIG_DIR/$GITADMIN_CONFIG_FILE" ] || [ "$*" = "--config" ] || INIT_CONFIG="${INIT_CONFIG:-TRUE}" __gen_config ${SETARGS:-$@}
+fi
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Import config
 [ -f "$GITADMIN_CONFIG_DIR/$GITADMIN_CONFIG_FILE" ] && . "$GITADMIN_CONFIG_DIR/$GITADMIN_CONFIG_FILE"
@@ -7848,18 +8157,20 @@ echo "$GITADMIN_PERSONAL_GIT_HOST" | grep -q '://' || GITADMIN_PERSONAL_GIT_HOST
 [ -f "$GITADMIN_CWD/$GITADMIN_DEFAULT_VERSION_FILE" ] && GITADMIN_DEFAULT_VERSION_FILE="$GITADMIN_CWD/$GITADMIN_DEFAULT_VERSION_FILE"
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Actions based on env
-[ -n "$GITADMIN_DEFAULT_USERNAME" ] || printf_yellow "Please set GITADMIN_DEFAULT_USERNAME or GITHUB_USERNAME variable in settings" >&2
-[ -n "$GITADMIN_GITHUB_AUTH_TOKEN" ] || [ -n "$GITADMIN_GITHUB_AUTH_MESSAGE_SHOWN" ] || printf_exit "Please set GITADMIN_GITHUB_AUTH_TOKEN or GITHUB_ACCESS_TOKEN variable in settings" >&2
-export GITADMIN_GITHUB_AUTH_MESSAGE_SHOWN="true"
-if [ "$(git config --get user.name | wc -m)" -lt 2 ]; then
-  printf_read_input "What is you Name" "120" "GIT_NAME"
-  git config --global user.name "$GIT_NAME" 2>/dev/null
-  unset GIT_NAME
-fi
-if [ "$(git config --get user.email | wc -m)" -lt 2 ]; then
-  printf_read_input "What is you Email" "120" "GIT_EMAIL"
-  git config --global user.email "$GIT_EMAIL" 2>/dev/null
-  unset GIT_EMAIL
+if [ "${1:-}" != "ai" ]; then
+  [ -n "$GITADMIN_DEFAULT_USERNAME" ] || printf_yellow "Please set GITADMIN_DEFAULT_USERNAME or GITHUB_USERNAME variable in settings" >&2
+  [ -n "$GITADMIN_GITHUB_AUTH_TOKEN" ] || [ -n "$GITADMIN_GITHUB_AUTH_MESSAGE_SHOWN" ] || printf_exit "Please set GITADMIN_GITHUB_AUTH_TOKEN or GITHUB_ACCESS_TOKEN variable in settings" >&2
+  export GITADMIN_GITHUB_AUTH_MESSAGE_SHOWN="true"
+  if [ "$(git config --get user.name | wc -m)" -lt 2 ]; then
+    printf_read_input "What is you Name" "120" "GIT_NAME"
+    git config --global user.name "$GIT_NAME" 2>/dev/null
+    unset GIT_NAME
+  fi
+  if [ "$(git config --get user.email | wc -m)" -lt 2 ]; then
+    printf_read_input "What is you Email" "120" "GIT_EMAIL"
+    git config --global user.email "$GIT_EMAIL" 2>/dev/null
+    unset GIT_EMAIL
+  fi
 fi
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Execute functions
@@ -8292,6 +8603,26 @@ diff)
   ;;
 
 # branch options
+ai)
+  shift 1
+  case "${1:-help}" in
+  branch | br)
+    shift 1
+    __gitadmin_ai_branch "$@"
+    exit $?
+    ;;
+  help)
+    __gitadmin_ai_help
+    exit 0
+    ;;
+  *)
+    printf_red "Unknown AI workflow: $1"
+    __gitadmin_ai_help
+    exit 64
+    ;;
+  esac
+  ;;
+
 branch)
   shift 1
   case $1 in

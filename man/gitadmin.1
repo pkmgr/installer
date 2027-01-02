@@ -1,5 +1,5 @@
 .\" Manpage for gitadmin
-.TH man 1 "23 Jun 2026" "202606231600-git" "gitadmin"
+.TH man 1 "02 Jan 2027" "202701020856-git" "gitadmin"
 
 .SH NAME
 gitadmin \- Comprehensive Git repository management across multiple platforms
@@ -82,6 +82,28 @@ Switch to a branch or create and switch
 .TP
 .B squash [head|merge|rebase]
 Squash commits using specified method
+
+.SH AI COMMAND INTERFACE
+.TP
+.B gitadmin ai
+Print the AI agent guide with the complete task workflow and safety rules. The same guide is available with \fBgitadmin ai help\fR.
+.TP
+.B gitadmin ai br|branch <command> [directory] [arguments]
+Manage temporary local AI task branches. \fBbr\fR and \fBbranch\fR are aliases. Use \fBgitadmin ai br help\fR for the detailed workflow.
+.TP
+.B gitadmin ai br start [directory] [task-name]
+Create a local \fBai/\fR task branch from the configured default branch. Requires a clean, synchronized default branch.
+.TP
+.B gitadmin ai br status [directory]
+Show the current branch and working tree state.
+.TP
+.B gitadmin ai br commit [directory] <message>
+Stage all changes and create a local commit with the supplied message. Does not push.
+.TP
+.B gitadmin ai br finish [directory]
+Rebase the local task branch onto the latest remote default branch, push only the default branch ref, and delete the local task branch after a successful push.
+.PP
+Task branches are local only. The workflow never creates or pushes a remote task branch. Do not run \fBgit push\fR, \fBgitadmin push\fR, or \fBgitcommit\fR while on an AI task branch. Dirty trees, rebase conflicts, and push failures stop the workflow and retain the task branch.
 
 .SH REMOTE MANAGEMENT COMMANDS
 .TP
@@ -477,6 +499,21 @@ Clone all repositories from Azure DevOps project
 .TP
 .B gitadmin branch rename old-name new-name
 Rename a git branch
+.TP
+.B gitadmin ai
+Show the complete AI command guide for an agent.
+.TP
+.B gitadmin ai br start . fix-logging
+Create a local task branch in the current repository.
+.TP
+.B gitadmin ai br commit . "Fix file logging"
+Commit the task changes locally without pushing the task branch
+.TP
+.B gitadmin ai br status .
+Show the current branch and working tree state.
+.TP
+.B gitadmin ai br finish .
+Push the task commits to the configured default branch and remove the local task branch
 
 .SH SUPPORTED PLATFORMS
 gitadmin supports comprehensive repository management across:

@@ -68,7 +68,7 @@ containers/     Dockerfiles + docker-compose.yml for distro testing
 
 **Development tooling**
 - `gitcommit` — sign + commit + push wrapper (the only commit path)
-- `gitadmin` — repository administration and full GitHub-to-Gitea/Forgejo imports, including available repository and owner metadata
+- `gitadmin` — repository administration and GitHub-to-Gitea/Forgejo imports, including available repository and owner metadata; AI task branches stay local until their commits are pushed to the configured default branch
 - `gen-changelog` — generate changelogs from git history
 - `buildx` — multi-arch container image builder (Docker BuildKit wrapper)
 - `dockermgr` — Docker image/container management

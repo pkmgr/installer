@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202606231600-git
+##@Version           :  202701020856-git
 # @Author            :  Jason Hempstead
 # @Contact           :  jason@casjaysdev.pro
 # @License           :  WTFPL
@@ -9,7 +9,7 @@
 # @Created           :  Friday, Feb 05, 2021 11:22 EST
 # @File              :  gitadmin
 # @Description       :  autocomplete for gitadmin
-# @Changelog         :  Synchronized versions with script and man page
+# @Changelog         :  Add AI command and alias completions
 # @TODO              :
 # @Other             :
 # @Resource          :
@@ -35,7 +35,7 @@ _gitadmin() {
   local LONGOPTS+="--github --gitlab --gitea --platform --private --public --homepage --description "
   local LONGOPTS+="--issues --wiki --projects --default-branch"
   local SHORTOPTS="-u -o -s"
-  local ARRAY="project is show shorten web latest newsite stow s status l log init setup reset lfs diff branch backup commit update modify create "
+  local ARRAY="project is show shorten web latest newsite stow s status l log init setup reset lfs diff branch ai backup commit update modify create "
   local ARRAY+="delete push pull clone merge merge-resolve rebase switch squash remote list gist single user org github gitlab private issues tag release "
   local ARRAY+="bitbucket codeberg forgejo gitea gogs azure aws cron updater "
   local automatedOpts="--automated"
@@ -102,6 +102,14 @@ _gitadmin() {
     branch)
       prev="branch"
       COMPREPLY=($(compgen -W 'rename' -- "${cur}"))
+      ;;
+
+    ai)
+      if [ "$prev" = "ai" ]; then
+        COMPREPLY=($(compgen -W 'branch br help' -- "$cur"))
+      elif [[ "$prev" = "branch" || "$prev" = "br" ]]; then
+        COMPREPLY=($(compgen -W 'start status commit finish help' -- "$cur"))
+      fi
       ;;
 
     switch)
